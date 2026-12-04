@@ -9,8 +9,8 @@ class Task extends Model
 {
     use HasFactory;
     
-    protected $table = 'tasks';
-    protected $primaryKey = 'id_task';
+    protected $table = 'detail_projects';
+    protected $primaryKey = 'id_detail';
     
     protected $fillable = [
         'id_project', 
@@ -18,7 +18,7 @@ class Task extends Model
         'nama_task', 
         'deskripsi', 
         'deadline', 
-        'status', 
+        'status_task', 
         'bobot', 
         'prasyarat'
     ];

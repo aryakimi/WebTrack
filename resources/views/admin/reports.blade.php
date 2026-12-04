@@ -3,7 +3,6 @@
 
 @section('content')
 <style>
-    /* CSS Khusus Biar Pas Di-Print Kelihatan Rapi (Hitam Putih) */
     @media print {
         .sidebar, .topbar, .no-print { display: none !important; }
         body { background: white !important; color: black !important; background-image: none !important; }
@@ -17,13 +16,13 @@
 </style>
 
 <section class="page active">
-  <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+  <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; flex-wrap:wrap; gap:12px;">
       <div>
-          <h1>Laporan Kinerja & Proyek</h1>
-          <p class="subtitle" style="margin:0;">Rekapitulasi data seluruh proyek, tugas, dan performa anggota tim.</p>
+          <h1>Laporan Kinerja &amp; Proyek</h1>
+          <p class="subtitle" style="margin:0;">Rekapitulasi terpadu proyek, keuangan tagihan, status tugas, dan performa tim.</p>
       </div>
-      <button class="btn" onclick="window.print()" style="display:flex; align-items:center; gap:8px;">
-          <i data-lucide="printer" style="width:16px;"></i> Cetak Laporan
+      <button class="btn" onclick="window.print()" style="display:inline-flex; align-items:center; gap:8px;">
+          <i data-lucide="printer" style="width:16px; height:16px;"></i> Cetak Laporan
       </button>
   </div>
 
@@ -31,18 +30,73 @@
   <div class="section-head">
       <h3>Rekap Proyek</h3>
   </div>
-  <div class="grid stats" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 24px;">
-      <div class="card" style="padding:16px; border-left: 4px solid var(--primary);">
-          <div class="stat-top">Total Proyek</div>
+  <div class="grid stats" style="grid-template-columns: repeat(3, 1fr); margin-top:0; margin-bottom:24px;">
+      <div class="card">
+          <div class="stat-top">
+              Total Proyek
+              <span class="stat-icon">
+                  <i data-lucide="folder" style="width:16px; height:16px;"></i>
+              </span>
+          </div>
           <div class="stat-num" style="font-size:22px;">{{ $totalProjects }}</div>
+          <div class="stat-note">Seluruh proyek terdaftar</div>
       </div>
-      <div class="card" style="padding:16px; border-left: 4px solid #4ade80;">
-          <div class="stat-top">Proyek Selesai (Done)</div>
-          <div class="stat-num" style="font-size:22px; color:#4ade80;">{{ $doneProjects }}</div>
+      <div class="card">
+          <div class="stat-top">
+              Proyek Selesai (Done)
+              <span class="stat-icon" style="color:var(--success); background:rgba(var(--success-rgb),0.12); border-color:rgba(var(--success-rgb),0.25);">
+                  <i data-lucide="check-circle-2" style="width:16px; height:16px;"></i>
+              </span>
+          </div>
+          <div class="stat-num" style="font-size:22px; color:var(--success);">{{ $doneProjects }}</div>
+          <div class="stat-note"><span class="green">●</span> Progres mencapai 100%</div>
       </div>
-      <div class="card" style="padding:16px; border-left: 4px solid #ffb020;">
-          <div class="stat-top">Sedang Berjalan</div>
-          <div class="stat-num" style="font-size:22px; color:#ffb020;">{{ $onProgressProjects }}</div>
+      <div class="card">
+          <div class="stat-top">
+              Berjalan / Pending
+              <span class="stat-icon">
+                  <i data-lucide="clock" style="width:16px; height:16px;"></i>
+              </span>
+          </div>
+          <div class="stat-num" style="font-size:22px; color:var(--primary);">{{ $onProgressProjects }}</div>
+          <div class="stat-note"><span class="orange">●</span> Masih dalam pengerjaan</div>
+      </div>
+  </div>
+
+  <!-- REKAP KEUANGAN & BILLING -->
+  <div class="section-head">
+      <h3>Rekap Keuangan &amp; Tagihan</h3>
+  </div>
+  <div class="grid stats" style="grid-template-columns: repeat(3, 1fr); margin-top:0; margin-bottom:24px;">
+      <div class="card">
+          <div class="stat-top">
+              Total Pendapatan (Lunas)
+              <span class="stat-icon" style="color:var(--success); background:rgba(var(--success-rgb),0.12); border-color:rgba(var(--success-rgb),0.25);">
+                  <i data-lucide="wallet" style="width:16px; height:16px;"></i>
+              </span>
+          </div>
+          <div class="stat-num" style="font-size:21px; color:var(--success);">Rp {{ number_format($totalPendapatan, 0, ',', '.') }}</div>
+          <div class="stat-note">Pembayaran terverifikasi lunas</div>
+      </div>
+      <div class="card">
+          <div class="stat-top">
+              Tagihan Pending
+              <span class="stat-icon">
+                  <i data-lucide="hourglass" style="width:16px; height:16px;"></i>
+              </span>
+          </div>
+          <div class="stat-num" style="font-size:21px; color:var(--primary);">Rp {{ number_format($totalPendingBilling, 0, ',', '.') }}</div>
+          <div class="stat-note">Menunggu pembayaran / verifikasi</div>
+      </div>
+      <div class="card">
+          <div class="stat-top">
+              Invoice Lunas
+              <span class="stat-icon" style="color:#60a5fa; background:rgba(96,165,250,0.12); border-color:rgba(96,165,250,0.28);">
+                  <i data-lucide="receipt" style="width:16px; height:16px;"></i>
+              </span>
+          </div>
+          <div class="stat-num" style="font-size:21px; color:#60a5fa;">{{ $paidInvoices }} / {{ $totalInvoices }}</div>
+          <div class="stat-note">Rasio invoice terselesaikan</div>
       </div>
   </div>
 
@@ -50,23 +104,79 @@
   <div class="section-head">
       <h3>Rekap Status Tugas</h3>
   </div>
-  <div class="grid stats" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 30px;">
+  <div class="grid stats" style="grid-template-columns: repeat(4, 1fr); margin-top:0; margin-bottom:26px;">
       <div class="card" style="padding:16px; text-align:center;">
           <div class="stat-top" style="justify-content:center;">Total Tugas</div>
           <div class="stat-num" style="font-size:22px;">{{ $totalTasks }}</div>
       </div>
       <div class="card" style="padding:16px; text-align:center;">
-          <div class="stat-top" style="justify-content:center; color:#4ade80;">Done</div>
-          <div class="stat-num" style="font-size:22px; color:#4ade80;">{{ $doneTasks }}</div>
+          <div class="stat-top" style="justify-content:center; color:var(--success);">Done</div>
+          <div class="stat-num" style="font-size:22px; color:var(--success);">{{ $doneTasks }}</div>
       </div>
       <div class="card" style="padding:16px; text-align:center;">
           <div class="stat-top" style="justify-content:center; color:var(--primary);">Review</div>
           <div class="stat-num" style="font-size:22px; color:var(--primary);">{{ $reviewTasks }}</div>
       </div>
       <div class="card" style="padding:16px; text-align:center;">
-          <div class="stat-top" style="justify-content:center; color:#ff6b6b;">To Do / Progress</div>
-          <div class="stat-num" style="font-size:22px; color:#ff6b6b;">{{ $todoTasks + $inProgressTasks }}</div>
+          <div class="stat-top" style="justify-content:center; color:var(--danger);">To Do / Progress</div>
+          <div class="stat-num" style="font-size:22px; color:var(--danger);">{{ $todoTasks + $inProgressTasks }}</div>
       </div>
+  </div>
+
+  <!-- TABEL REKAP PROYEK & PEMBAYARAN -->
+  <div class="section-head">
+      <h3>Rekap Proyek &amp; Pembayaran</h3>
+  </div>
+  <div class="table-wrap" style="margin-bottom:26px;">
+      <table>
+          <thead>
+              <tr>
+                  <th style="padding: 12px 16px;">Nama Proyek</th>
+                  <th style="padding: 12px 16px;">Client</th>
+                  <th style="padding: 12px 16px; text-align:center;">Progres</th>
+                  <th style="padding: 12px 16px;">Nilai Kontrak</th>
+                  <th style="padding: 12px 16px;">Sudah Lunas</th>
+                  <th style="padding: 12px 16px; text-align:center;">Status</th>
+              </tr>
+          </thead>
+          <tbody>
+              @forelse($projectSummaries as $ps)
+              <tr style="transition:0.3s;" onmouseover="this.style.background='var(--surface-faint)'" onmouseout="this.style.background='transparent'">
+                  <td style="padding: 12px 16px;">
+                      <b style="font-size:12px; color:var(--text);">{{ $ps->nama_project }}</b>
+                  </td>
+                  <td style="padding: 12px 16px;">
+                      <span style="color:var(--muted); font-size:12px;">{{ $ps->client->nama_client ?? '-' }}</span>
+                  </td>
+                  <td style="padding: 12px 16px; text-align:center;">
+                      <div style="display:flex; align-items:center; gap:8px; justify-content:center;">
+                          <div style="width:60px; height:6px; background:var(--line); border-radius:10px; overflow:hidden;">
+                              <div style="width:{{ $ps->progress }}%; height:100%; background:{{ $ps->progress == 100 ? 'var(--success)' : 'var(--primary)' }};"></div>
+                          </div>
+                          <span style="font-size:11px; font-weight:bold; color:var(--text);">{{ $ps->progress }}%</span>
+                      </div>
+                  </td>
+                  <td style="padding: 12px 16px;">
+                      <span style="font-size:12px; color:var(--text);">
+                          {{ ($ps->harga ?? 0) > 0 ? 'Rp ' . number_format($ps->harga, 0, ',', '.') : '-' }}
+                      </span>
+                  </td>
+                  <td style="padding: 12px 16px;">
+                      <b style="font-size:12px; color:var(--success);">Rp {{ number_format($ps->total_lunas, 0, ',', '.') }}</b>
+                  </td>
+                  <td style="padding: 12px 16px; text-align:center;">
+                      <span class="pill" style="background:{{ $ps->status == 'Done' ? 'rgba(var(--success-rgb),0.15)' : 'rgba(var(--primary-rgb),0.1)' }}; color:{{ $ps->status == 'Done' ? 'var(--success)' : 'var(--primary)' }}; border-color:{{ $ps->status == 'Done' ? 'rgba(var(--success-rgb),0.3)' : 'rgba(var(--primary-rgb),0.2)' }};">
+                          {{ $ps->status }}
+                      </span>
+                  </td>
+              </tr>
+              @empty
+              <tr>
+                  <td colspan="6" style="text-align:center; padding: 30px; color:var(--muted);">Belum ada data proyek.</td>
+              </tr>
+              @endforelse
+          </tbody>
+      </table>
   </div>
 
   <!-- TABEL KINERJA ANGGOTA -->
@@ -88,11 +198,15 @@
           </thead>
           <tbody>
               @forelse($teamPerformance as $t)
-              <tr style="transition:0.3s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+              <tr style="transition:0.3s;" onmouseover="this.style.background='var(--surface-faint)'" onmouseout="this.style.background='transparent'">
                   <td style="padding: 12px 16px;">
                       <div style="display:flex; align-items:center; gap:10px;">
-                          <div style="width:30px; height:30px; background:rgba(255,107,0,0.1); color:var(--primary); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:bold;">
-                              {{ strtoupper(substr($t->nama_member, 0, 2)) }}
+                          <div style="width:30px; height:30px; background:rgba(var(--primary-rgb),0.1); color:var(--primary); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:bold; overflow:hidden;">
+                              @if($t->foto)
+                                  <img src="{{ asset('storage/' . $t->foto) }}" alt="{{ $t->nama_member }}" style="width:100%; height:100%; object-fit:cover;">
+                              @else
+                                  {{ strtoupper(substr($t->nama_member, 0, 2)) }}
+                              @endif
                           </div>
                           <b style="font-size:12px; color:var(--text);">{{ $t->nama_member }}</b>
                       </div>
@@ -104,11 +218,11 @@
                       {{ $t->total_tasks }}
                   </td>
                   <td style="padding: 12px 16px; text-align:center;">
-                      <span class="pill" style="background:rgba(74,222,128,0.1); color:#4ade80; border:1px solid rgba(74,222,128,0.3);">{{ $t->done_tasks }}</span>
+                      <span class="pill" style="background:rgba(var(--success-rgb),0.14); color:var(--success); border:1px solid rgba(var(--success-rgb),0.3);">{{ $t->done_tasks }}</span>
                   </td>
                   <td style="padding: 12px 16px; text-align:center;">
                       @if($t->pending_tasks > 0)
-                          <span class="pill" style="background:rgba(255,107,0,0.1); color:var(--primary); border:1px solid rgba(255,107,0,0.3);">{{ $t->pending_tasks }}</span>
+                          <span class="pill" style="background:rgba(var(--primary-rgb),0.12); color:var(--primary); border:1px solid rgba(var(--primary-rgb),0.3);">{{ $t->pending_tasks }}</span>
                       @else
                           <span style="color:var(--muted);">-</span>
                       @endif
@@ -116,7 +230,7 @@
                   <td style="padding: 12px 16px; text-align:center;">
                       <div style="display:flex; align-items:center; gap:8px; justify-content:center;">
                           <div style="width:60px; height:6px; background:var(--line); border-radius:10px; overflow:hidden;">
-                              <div style="width:{{ $t->completion_rate }}%; height:100%; background:#4ade80;"></div>
+                              <div style="width:{{ $t->completion_rate }}%; height:100%; background:var(--success);"></div>
                           </div>
                           <span style="font-size:11px; font-weight:bold; color:var(--text);">{{ $t->completion_rate }}%</span>
                       </div>

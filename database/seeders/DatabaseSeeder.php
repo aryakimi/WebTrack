@@ -32,5 +32,16 @@ class DatabaseSeeder extends Seeder
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        // 3. Bikin Akun Client
+        DB::table('clients')->insert([
+            'nama_client' => 'PT Maju Jaya',
+            'email' => 'client@webtrack.com',
+            'password' => Hash::make('password123'),
+            'no_telepon' => '081234567890',
+            'alamat' => 'Jakarta',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 }

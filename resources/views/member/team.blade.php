@@ -13,12 +13,17 @@
       <div class="card">
           <div style="display:flex; align-items:center; gap:12px;">
               <div class="avatar" style="width:45px; height:45px; font-size:16px;">
-                  {{ substr($m->nama_member, 0, 2) }}
+                  @if($m->foto)
+                      <img src="{{ asset('storage/' . $m->foto) }}" alt="{{ $m->nama_member }}">
+                  @else
+                      {{ strtoupper(substr($m->nama_member, 0, 2)) }}
+                  @endif
               </div>
-              <div>
-                  <b style="font-size:15px; color:var(--text);">{{ $m->nama_member }}</b>
+              <div style="min-width:0; flex:1;">
+                  <b style="font-size:15px; color:var(--text); display:block;">{{ $m->nama_member }}</b>
                   <div class="muted" style="margin-top:2px;">{{ $m->posisi }}</div>
               </div>
+              <span class="pill" style="background:rgba(var(--success-rgb),0.14); color:var(--success); border-color:rgba(var(--success-rgb),0.3);">{{ $m->status }}</span>
           </div>
 
           <div class="project-row" style="margin-top:20px;">

@@ -19,9 +19,15 @@ class TeamMember extends Authenticatable // <-- INI JUGA WAJIB
         'password',
         'posisi',
         'status',
+        'foto',
     ];
 
     protected $hidden = [
         'password',
     ];
+
+    public function skills()
+    {
+        return $this->hasMany(Skill::class, 'id_member', 'id_member');
+    }
 }

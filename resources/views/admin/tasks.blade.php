@@ -3,6 +3,12 @@
 
 @section('content')
 <section class="page active">
+  @if($errors->any())
+      <div style="background:rgba(var(--danger-rgb),0.1); border:1px solid rgba(var(--danger-rgb),0.3); border-left:4px solid var(--danger); color:var(--text); padding:12px 16px; border-radius:10px; margin-bottom:20px; font-size:12px;">
+          {{ $errors->first() }}
+      </div>
+  @endif
+
   <h1>Pembagian Tugas (Admin)</h1>
   <p class="subtitle">Tetapkan pekerjaan dan atur ketergantungan tugas (Task Dependency).</p>
   
@@ -35,7 +41,6 @@
       <!-- 3. KATEGORI SKILL (Filter) -->
       <div class="field">
         <label>Kategori Skill</label>
-        <!-- Tambahin name="kategori_skill" buat jaga-jaga validasi backend -->
         <select name="kategori_skill" id="skillDropdown">
             <option value="">Pilih kategori</option>
             <option value="Frontend">Frontend</option>
@@ -48,7 +53,6 @@
       <!-- 4. ANGGOTA TIM -->
       <div class="field">
         <label>Anggota Tim</label>
-        <!-- TAMBAHAN: disabled secara default -->
         <select name="id_member" id="memberDropdown" required disabled>
           <option value="">Pilih skill terlebih dahulu</option>
         </select>
@@ -62,7 +66,7 @@
         </select>
       </div>
 
-      <!-- TOMBOL SUBMIT (Deadline Dihapus dari Sini) -->
+      <!-- TOMBOL SUBMIT -->
       <div class="field full">
         <div class="hint">Deadline tugas akan otomatis mengikuti tanggal deadline proyek yang dipilih. Jika diisi prasyarat, tugas tidak bisa dikerjakan sebelum prasyaratnya "Done".</div>
         <button class="btn" type="submit">+ Tetapkan Tugas</button>
@@ -92,19 +96,17 @@
         let memberDropdown = document.getElementById('memberDropdown');
         let recommendationBox = document.getElementById('skillRecommendation');
         
-        // Jika admin balikin ke "-- Pilih kategori --", matikan lagi dropdown member
         if(selectedSkill === "") {
-            memberDropdown.disabled = true; // Matikan input
+            memberDropdown.disabled = true; 
             memberDropdown.innerHTML = '<option value="">Pilih skill terlebih dahulu</option>';
             recommendationBox.innerHTML = 'Pilih kategori skill pada form di atas untuk melihat rekomendasi anggota.';
             return;
         }
 
-        // Jika skill dipilih, nyalakan dropdown member
         memberDropdown.disabled = false;
 
         let filteredMembers = membersData.filter(m => 
-            m.posisi.toLowerCase().includes(selectedSkill.toLowerCase()) || 
+            (m.posisi || '').toLowerCase().includes(selectedSkill.toLowerCase()) || 
             (m.skill && m.skill.toLowerCase().includes(selectedSkill.toLowerCase()))
         );
         
@@ -115,7 +117,6 @@
                 memberDropdown.innerHTML += `<option value="${m.id_member}">${m.nama_member} (${m.posisi})</option>`;
             });
 
-            // Auto-pilih rekomendasi pertama
             memberDropdown.value = filteredMembers[0].id_member;
 
             let bestMatch = filteredMembers[0];
@@ -138,7 +139,7 @@
                 </div>
             `;
         } else {
-            memberDropdown.disabled = true; // Matikan lagi kalau ternyata kosong
+            memberDropdown.disabled = true; 
             memberDropdown.innerHTML = '<option value="">Tidak ada anggota dengan skill ini</option>';
             recommendationBox.innerHTML = `Belum ada anggota tim yang memiliki keahlian <b>${selectedSkill}</b>.`;
         }
@@ -157,7 +158,8 @@
             const filteredTasks = allTasks.filter(t => t.id_project == selectedProjectId);
 
             filteredTasks.forEach(t => {
-                prasyaratDropdown.innerHTML += `<option value="${t.nama_task}">${t.nama_task} (${t.status})</option>`;
+                // UDAH DIGANTI JADI status_task
+                prasyaratDropdown.innerHTML += `<option value="${t.nama_task}">${t.nama_task} (${t.status_task})</option>`;
             });
         }
     });

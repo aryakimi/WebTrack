@@ -17,6 +17,7 @@ class Admin extends Authenticatable // <-- INI JUGA
         'nama',
         'email',
         'password',
+        'foto',
     ];
 
     protected $hidden = [

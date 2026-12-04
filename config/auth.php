@@ -24,6 +24,12 @@ return [
             'driver' => 'session',
             'provider' => 'team_members',
         ],
+
+        // --- TAMBAHAN UNTUK CLIENT (BARU) ---
+        'client' => [
+            'driver' => 'session',
+            'provider' => 'clients',
+        ],
     ],
 
     'providers' => [
@@ -42,6 +48,12 @@ return [
         'team_members' => [
             'driver' => 'eloquent',
             'model' => App\Models\TeamMember::class,
+        ],
+
+        // --- TAMBAHAN UNTUK CLIENT (BARU) ---
+        'clients' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\Client::class,
         ],
     ],
 

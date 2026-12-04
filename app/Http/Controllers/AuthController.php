@@ -7,55 +7,77 @@ use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
-    // 1. Tampilkan halaman login
+    // ==========================================
+    // 1. AREA LOGIN ADMIN & MEMBER & Clienb
+    // ==========================================
+
     public function showLogin()
     {
         return view('auth.login');
     }
 
-    // 2. Proses Login (Cek Admin dulu, kalau gagal cek Member)
-    public function authenticate(Request $request)
+        public function authenticate(Request $request)
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required'],
         ]);
 
-        // LOGIKA KETAT: Email harus huruf kecil persis seperti di database
+        // Logika ketat: Email harus huruf kecil
         if (strtolower($request->email) !== $request->email) {
             return back()->withErrors([
                 'login_error' => 'Format email harus menggunakan huruf kecil semua!',
             ])->onlyInput('email');
         }
 
-        // Coba login pakai guard 'admin' dulu
-        // (Laravel otomatis ngecek password case-sensitive)
+        // 1. Coba Login sebagai Admin
         if (Auth::guard('admin')->attempt($credentials)) {
+            Auth::guard('member')->logout();
+            Auth::guard('client')->logout();
             $request->session()->regenerate();
             return redirect()->intended('/admin');
         }
 
-        // Kalau gagal, coba login pakai guard 'member'
+        // 2. Coba Login sebagai Member
         if (Auth::guard('member')->attempt($credentials)) {
+            Auth::guard('admin')->logout();
+            Auth::guard('client')->logout();
             $request->session()->regenerate();
             return redirect()->intended('/member');
         }
 
-        // Kalau dua-duanya gagal (Email/Password salah)
+        // 3. Coba Login sebagai Client (BARU DITAMBAHKAN)
+        if (Auth::guard('client')->attempt($credentials)) {
+            Auth::guard('admin')->logout();
+            Auth::guard('member')->logout();
+            $request->session()->regenerate();
+            return redirect()->intended('/client');
+        }
+
+        // Kalau gagal semua (Email/Password salah)
         return back()->withErrors([
             'login_error' => 'Email atau password yang Anda masukkan salah.',
         ])->onlyInput('email');
     }
 
-    // 3. Proses Logout
+    // ==========================================
+    // 2. PROSES LOGOUT (ADMIN, MEMBER & CLIENT)
+    // ==========================================
+
     public function logout(Request $request)
     {
         Auth::guard('admin')->logout();
         Auth::guard('member')->logout();
-        
+        Auth::guard('client')->logout();
+
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return redirect('/login');
+    }
+
+    public function logoutClient(Request $request)
+    {
+        return $this->logout($request);
     }
 }

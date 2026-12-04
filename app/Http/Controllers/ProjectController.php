@@ -6,8 +6,16 @@ use Illuminate\Http\Request;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TeamMember;
-use App\Models\Client; 
-use Illuminate\Support\Facades\Auth; 
+use App\Models\Client;
+use App\Models\Progress;
+use App\Models\Skill;
+use App\Models\Transaction;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Carbon\Carbon;
 
 class ProjectController extends Controller
 {
@@ -15,42 +23,21 @@ class ProjectController extends Controller
     // FUNGSI BANTUAN (HELPERS)
     // ==============================================================
 
-    // Hitung Persentase Progres Proyek Otomatis
     private function calculateProgress($projectId)
     {
-        $tasks = Task::where('id_project', $projectId)->get();
-        $totalBobot = $tasks->sum('bobot');
-        
-        if ($totalBobot == 0) return 0; 
-
-        $bobotTercapai = 0;
-
-        foreach ($tasks as $task) {
-            $multiplier = match($task->status) {
-                'Done' => 1.0,        // 100%
-                'Review' => 0.8,      // 80%
-                'In Progress' => 0.5, // 50%
-                'To Do', 'Todo' => 0, // 0%
-                default => 0
-            };
-            
-            $bobotTask = $task->bobot ?? 10; 
-            $bobotTercapai += ($bobotTask * $multiplier);
-        }
-
-        return round(($bobotTercapai / $totalBobot) * 100);
+        $project = Project::find($projectId);
+        return $project ? $project->calculateProgressPercentage() : 0;
     }
 
-    // Hitung Workload (Beban Kerja) Anggota
     private function calculateWorkload($memberId)
     {
         $activeTasks = Task::where('id_member', $memberId)
-                           ->where('status', '!=', 'Done')
+                           ->where('status_task', '!=', 'Done')
                            ->get();
         
         $totalRemainingBobot = 0;
         foreach($activeTasks as $t) {
-            $multiplier = match($t->status) {
+            $multiplier = match($t->status_task) {
                 'Review' => 0.2,      
                 'In Progress' => 0.5, 
                 'To Do', 'Todo' => 1.0, 
@@ -60,30 +47,26 @@ class ProjectController extends Controller
             $totalRemainingBobot += ($bobot * $multiplier);
         }
 
-        $maxBobot = 40; // Asumsi 40 bobot = 100% Workload
+        $maxBobot = 40; 
         return min(100, round(($totalRemainingBobot / $maxBobot) * 100));
     }
 
-    // FUNGSI BARU: Cek Validasi Prasyarat (Task Dependency)
     private function isTaskLocked($task)
     {
-        // Tugas yang udah 'Done' TIDAK BOLEH dikunci, biar bisa di-drag balik buat revisi
-        if ($task->status === 'Done' || !$task->prasyarat) {
+        if ($task->status_task === 'Done' || !$task->prasyarat) {
             return false;
         }
 
-        // Cari prasyarat HANYA di dalam proyek yang sama
         $prasTask = Task::where('id_project', $task->id_project)
                         ->where('nama_task', $task->prasyarat)
                         ->first();
 
-        // Kalau prasyarat ada dan belum 'Done', berarti terkunci (True)
-        return ($prasTask && $prasTask->status !== 'Done');
+        return ($prasTask && $prasTask->status_task !== 'Done');
     }
 
 
     // ==============================================================
-    // FITUR ADMIN: DASHBOARD
+    // FITUR ADMIN: DASHBOARD & PROYEK
     // ==============================================================
 
     public function dashboard()
@@ -101,14 +84,14 @@ class ProjectController extends Controller
             return $item;
         });
 
-        $completions = Task::with(['project', 'member'])->where('status', 'Done')->latest('updated_at')->take(3)->get()->map(function($item) {
+        $completions = Task::with(['project', 'member'])->where('status_task', 'Done')->latest('updated_at')->take(3)->get()->map(function($item) {
             $item->log_type = 'complete'; 
             $item->log_time = $item->updated_at;
             return $item;
         });
 
         $recentActivities = $assignments->concat($completions)->sortByDesc('log_time')->take(5);
-        $lateTasks = Task::where('deadline', '<', now())->where('status', '!=', 'Done')->count();
+        $lateTasks = Task::where('deadline', '<', now())->where('status_task', '!=', 'Done')->count();
 
         foreach($activeProjects as $p) {
             $p->progress = $this->calculateProgress($p->id_project);
@@ -120,11 +103,6 @@ class ProjectController extends Controller
         ));
     }
 
-
-    // ==============================================================
-    // FITUR ADMIN: PROYEK
-    // ==============================================================
-
     public function indexProject()
     {
         $projects = Project::all();
@@ -132,10 +110,13 @@ class ProjectController extends Controller
         
         foreach($projects as $p) {
             $p->progress = $this->calculateProgress($p->id_project);
+            $p->total_dibayar = $p->totalPaidAmount();
+            $p->sisa_tagihan = $p->remainingAmount();
+            $p->payment_percent = $p->paymentPercentage();
         }
         
         $totalProjects = $projects->count();
-        $doneProjects = $projects->where('status', 'Done')->count();
+        $doneProjects = $projects->where('status', 'Done')->count(); 
         $activeProjects = $projects->where('status', '!=', 'Done')->count();
         
         return view('admin.projects', compact('projects', 'clients', 'totalProjects', 'doneProjects', 'activeProjects'));
@@ -144,39 +125,75 @@ class ProjectController extends Controller
     public function storeProject(Request $request)
     {
         $request->validate([
-            'nama_project' => 'required',
+            'nama_project' => 'required|string|max:150',
             'deadline' => 'required|date',
-            'nama_client' => 'required', 
+            'nama_client' => 'required|string|max:100',
+            'email_client' => 'nullable|email|max:100',
+            'no_telepon_client' => 'nullable|string|max:20',
+            'password_client' => 'nullable|min:6',
+            'harga' => 'nullable|numeric|min:0',
         ]);
 
-        $client = Client::firstOrCreate(
-            ['nama_client' => $request->nama_client],
-            [
-                'email' => $request->email_client,
+        $clientEmail = $request->email_client ? strtolower(trim($request->email_client)) : null;
+
+        $clientName = trim($request->nama_client);
+        $client = Client::where('nama_client', $clientName)->first();
+
+        if (!$client && $clientEmail) {
+            $client = Client::where('email', $clientEmail)->first();
+        }
+
+        if (!$client) {
+            $client = Client::create([
+                'nama_client' => $clientName,
+                'email' => $clientEmail,
                 'no_telepon' => $request->no_telepon_client,
                 'alamat' => $request->alamat_client,
-            ]
-        );
+                'password' => $request->filled('password_client') ? bcrypt($request->password_client) : null,
+            ]);
+        } else {
+            if ($clientEmail && !$client->email) {
+                $client->email = $clientEmail;
+            }
+            if ($request->filled('password_client')) {
+                $client->password = bcrypt($request->password_client);
+            }
+            if ($request->filled('no_telepon_client') && !$client->no_telepon) {
+                $client->no_telepon = $request->no_telepon_client;
+            }
+            if ($request->filled('alamat_client') && !$client->alamat) {
+                $client->alamat = $request->alamat_client;
+            }
+            $client->save();
+        }
 
-        Project::create([
-            'id_admin' => 1, 
-            'id_client' => $client->id_client, 
-            'nama_project' => $request->nama_project,
+        $projectData = [
+            'id_admin' => Auth::guard('admin')->user()->id_admin ?? 1,
+            'id_client' => $client->id_client,
+            'nama_project' => trim($request->nama_project),
             'deskripsi' => $request->deskripsi,
-            'tanggal_mulai' => now(),
+            'tanggal_mulai' => now()->toDateString(),
             'deadline' => $request->deadline,
             'status' => 'Pending',
-        ]);
+        ];
 
-        return redirect()->route('admin.dashboard')->with('success', 'Proyek dan Client berhasil ditambahkan!');
+        if (Schema::hasColumn('projects', 'harga')) {
+            $projectData['harga'] = $request->harga ?? 0;
+        }
+
+        Project::create($projectData);
+
+        return redirect()->route('admin.projects')->with('success', 'Proyek dan Client berhasil ditambahkan!');
     }
 
     public function destroyProject($id)
     {
         $project = Project::findOrFail($id);
-        $id_client = $project->id_client; 
+        $id_client = $project->id_client;
 
         Task::where('id_project', $id)->delete();
+        Progress::where('id_project', $id)->delete();
+        Transaction::where('id_project', $id)->delete();
         $project->delete();
 
         $cekProyekLain = Project::where('id_client', $id_client)->count();
@@ -187,9 +204,29 @@ class ProjectController extends Controller
         return redirect()->route('admin.projects')->with('success', 'Proyek, tugas, dan Client terkait berhasil dihapus!');
     }
 
+    public function updateProject(Request $request, $id)
+    {
+        $request->validate([
+            'nama_project' => 'required|string|max:255',
+            'harga' => 'nullable|numeric|min:0',
+        ], [
+            'nama_project.required' => 'Nama proyek tidak boleh kosong.',
+            'nama_project.max'      => 'Nama proyek maksimal 255 karakter.',
+        ]);
+
+        $project = Project::findOrFail($id);
+        $project->nama_project = trim($request->nama_project);
+        if ($request->has('harga') && Schema::hasColumn('projects', 'harga')) {
+            $project->harga = $request->harga ?? 0;
+        }
+        $project->save();
+
+        return redirect()->route('admin.projects')->with('success', 'Data proyek berhasil diperbarui!');
+    }
+
 
     // ==============================================================
-    // FITUR ADMIN: CLIENT
+    // FITUR ADMIN: CLIENT, TUGAS, TIM & LAPORAN
     // ==============================================================
 
     public function indexClient()
@@ -212,70 +249,140 @@ class ProjectController extends Controller
         $projectCount = Project::where('id_client', $id)->count();
         
         if ($projectCount > 0) {
-            return redirect()->back()->with('error', 'Gagal! Client ini masih memiliki proyek. Hapus semua proyeknya terlebih dahulu.');
+            return redirect()->back()->with('error', 'Client ini masih memiliki proyek yang terdaftar. Silakan cek terlebih dahulu di menu Daftar Proyek sebelum menghapus client.');
         }
 
         $client->delete();
         return redirect()->back()->with('success', 'Data Client berhasil dihapus!');
     }
 
+    public function updateClient(Request $request, $id)
+    {
+        $client = Client::findOrFail($id);
+        $request->merge(['email' => $request->email ? strtolower(trim($request->email)) : null]);
 
-    // ==============================================================
-    // FITUR ADMIN: TUGAS
-    // ==============================================================
+        $request->validate([
+            'nama_client' => 'required|string|max:100',
+            'email' => 'nullable|email|max:100|unique:clients,email,' . $client->id_client . ',id_client',
+            'no_telepon' => 'nullable|string|max:20',
+            'alamat' => 'nullable|string|max:255',
+            'password' => 'nullable|min:6',
+        ]);
+
+        $client->nama_client = trim($request->nama_client);
+        $client->email = $request->email;
+        $client->no_telepon = $request->no_telepon;
+        $client->alamat = $request->alamat;
+
+        if ($request->filled('password')) {
+            $client->password = bcrypt($request->password);
+        }
+
+        $client->save();
+
+        return redirect()->route('admin.clients')->with('success', 'Data Client berhasil diperbarui!');
+    }
 
     public function indexTask()
     {
-        $tasks = Task::with(['project', 'member'])->get(); 
+        $tasks = Task::with(['project', 'member'])->get();
         $projects = Project::all();
-        $members = TeamMember::all();
-        
-        foreach($members as $m) {
+        $members = TeamMember::with('skills')->get();
+
+        foreach ($members as $m) {
             $m->workload = $this->calculateWorkload($m->id_member);
+            $m->skill = $m->skills->pluck('nama_skill')->implode(', ');
         }
-        
+
         return view('admin.tasks', compact('tasks', 'projects', 'members'));
     }
 
     public function storeTask(Request $request)
     {
+        $request->validate([
+            'id_project' => 'required|exists:projects,id_project',
+            'id_member' => 'required|exists:team_members,id_member',
+            'nama_task' => 'required|string|max:150',
+            'prasyarat' => 'nullable|string|max:255',
+        ]);
+
         $project = Project::findOrFail($request->id_project);
 
         Task::create([
             'id_project' => $request->id_project,
             'id_member' => $request->id_member,
-            'nama_task' => $request->nama_task,
-            'deadline' => $project->deadline, 
-            'status' => 'To Do',
-            'bobot' => 10, 
-            'prasyarat' => $request->prasyarat, 
+            'nama_task' => trim($request->nama_task),
+            'deadline' => $project->deadline,
+            'status_task' => 'To Do',
+            'bobot' => 10,
+            'prasyarat' => $request->prasyarat,
         ]);
 
-        return redirect()->route('admin.dashboard')->with('success', 'Tugas berhasil di-assign!');
+        return redirect()->route('admin.all-tasks')->with('success', 'Tugas berhasil di-assign!');
     }
 
     public function allTasks()
     {
-        $tasks = Task::with(['project', 'member'])->get(); 
-        return view('admin.all-tasks', compact('tasks'));
+        $tasks = Task::with(['project', 'member'])->latest()->get();
+        $members = TeamMember::all();
+        $projects = Project::all();
+        return view('admin.all-tasks', compact('tasks', 'members', 'projects'));
+    }
+
+    public function updateTask(Request $request, $id)
+    {
+        $request->validate([
+            'id_member' => 'required|exists:team_members,id_member',
+            'nama_task' => 'required|string|max:150',
+            'status_task' => 'required|string|in:To Do,In Progress,Review,Done',
+            'bobot' => 'nullable|numeric|min:1|max:100',
+            'deadline' => 'nullable|date',
+            'prasyarat' => 'nullable|string|max:255',
+        ]);
+
+        $task = Task::findOrFail($id);
+        $task->id_member = $request->id_member;
+        $task->nama_task = trim($request->nama_task);
+        $task->status_task = $request->status_task;
+        $task->bobot = $request->bobot ?? 10;
+        $task->deadline = $request->deadline;
+        $task->prasyarat = $request->prasyarat;
+        $task->save();
+
+        if ($task->project) {
+            $progress = $this->calculateProgress($task->id_project);
+            $task->project->status = ($progress == 100) ? 'Done' : 'On Progress';
+            $task->project->save();
+        }
+
+        return redirect()->back()->with('success', 'Tugas berhasil diperbarui!');
     }
 
     public function destroyTask($id)
     {
-        Task::findOrFail($id)->delete();
-        return redirect()->route('admin.tasks')->with('success', 'Tugas berhasil dihapus!');
+        $task = Task::findOrFail($id);
+        $project = $task->project;
+        $task->delete();
+
+        if ($project) {
+            $remainingTasks = Task::where('id_project', $project->id_project)->count();
+            if ($remainingTasks === 0) {
+                $project->status = 'Pending';
+            } else {
+                $progress = $this->calculateProgress($project->id_project);
+                $project->status = ($progress == 100) ? 'Done' : 'On Progress';
+            }
+            $project->save();
+        }
+
+        return redirect()->back()->with('success', 'Tugas berhasil dihapus!');
     }
-
-
-    // ==============================================================
-    // FITUR ADMIN: TIM & LAPORAN
-    // ==============================================================
 
     public function indexTeam()
     {
-        $members = TeamMember::all(); 
-        
-        foreach($members as $m) {
+        $members = TeamMember::with('skills')->get();
+
+        foreach ($members as $m) {
             $m->workload = $this->calculateWorkload($m->id_member);
         }
 
@@ -284,39 +391,113 @@ class ProjectController extends Controller
 
     public function storeTeamMember(Request $request)
     {
+        $request->merge(['email' => strtolower(trim($request->email ?? ''))]);
+
         $request->validate([
-            'nama_member' => 'required',
-            'email' => 'required|email|unique:team_members,email', 
-            'posisi' => 'required', 
+            'nama_member' => 'required|string|max:100',
+            'email' => 'required|email|max:100|unique:team_members,email',
+            'posisi' => 'required|string|max:100',
             'password' => 'required|min:6',
+            'nama_skill' => 'nullable|string|max:100',
         ]);
 
-        TeamMember::create([
-            'nama_member' => $request->nama_member,
+        $member = TeamMember::create([
+            'nama_member' => trim($request->nama_member),
             'email' => $request->email,
-            'password' => bcrypt($request->password), 
+            'password' => bcrypt($request->password),
             'posisi' => $request->posisi,
             'status' => 'Aktif',
         ]);
 
-        return redirect()->route('admin.dashboard')->with('success', 'Anggota tim berhasil ditambahkan!');
+        Skill::create([
+            'id_member' => $member->id_member,
+            'nama_skill' => $request->filled('nama_skill') ? trim($request->nama_skill) : $request->posisi,
+            'deskripsi' => 'Keahlian utama: ' . $request->posisi,
+        ]);
+
+        return redirect()->route('admin.team')->with('success', 'Anggota tim berhasil ditambahkan!');
+    }
+
+    public function updateTeamMember(Request $request, $id)
+    {
+        $member = TeamMember::findOrFail($id);
+        $request->merge(['email' => strtolower(trim($request->email ?? ''))]);
+
+        $request->validate([
+            'nama_member' => 'required|string|max:100',
+            'email' => 'required|email|max:100|unique:team_members,email,' . $member->id_member . ',id_member',
+            'posisi' => 'required|string|max:100',
+            'status' => 'required|in:Aktif,Nonaktif',
+            'password' => 'nullable|min:6',
+            'nama_skill' => 'nullable|string|max:100',
+        ]);
+
+        $member->nama_member = trim($request->nama_member);
+        $member->email = $request->email;
+        $member->posisi = $request->posisi;
+        $member->status = $request->status;
+
+        if ($request->filled('password')) {
+            $member->password = bcrypt($request->password);
+        }
+
+        $member->save();
+
+        $skillName = $request->filled('nama_skill') ? trim($request->nama_skill) : $request->posisi;
+        Skill::updateOrCreate(
+            ['id_member' => $member->id_member],
+            ['nama_skill' => $skillName, 'deskripsi' => 'Keahlian utama: ' . $request->posisi]
+        );
+
+        return redirect()->route('admin.team')->with('success', 'Data anggota tim berhasil diperbarui!');
+    }
+
+    public function destroyTeamMember($id)
+    {
+        $member = TeamMember::findOrFail($id);
+        $activeTasks = Task::where('id_member', $id)->where('status_task', '!=', 'Done')->count();
+
+        if ($activeTasks > 0) {
+            return redirect()->back()->with('error', 'Anggota ini masih memiliki tugas yang belum selesai. Alihkan atau selesaikan tugasnya terlebih dahulu.');
+        }
+
+        if ($member->foto && Storage::disk('public')->exists($member->foto)) {
+            Storage::disk('public')->delete($member->foto);
+        }
+
+        Skill::where('id_member', $id)->delete();
+        $member->delete();
+
+        return redirect()->route('admin.team')->with('success', 'Anggota tim berhasil dihapus!');
     }
 
     public function indexReport()
     {
         $totalProjects = Project::count();
         $doneProjects = Project::where('status', 'Done')->count();
-        $onProgressProjects = Project::where('status', 'On Progress')->count();
+        $onProgressProjects = Project::where('status', '!=', 'Done')->count();
         
         $totalTasks = Task::count();
-        $doneTasks = Task::where('status', 'Done')->count();
-        $reviewTasks = Task::where('status', 'Review')->count();
-        $inProgressTasks = Task::where('status', 'In Progress')->count();
-        $todoTasks = Task::whereIn('status', ['To Do', 'Todo'])->count();
+        $doneTasks = Task::where('status_task', 'Done')->count();
+        $reviewTasks = Task::where('status_task', 'Review')->count();
+        $inProgressTasks = Task::where('status_task', 'In Progress')->count();
+        $todoTasks = Task::whereIn('status_task', ['To Do', 'Todo'])->count();
+
+        $totalPendapatan = Transaction::where('status_pembayaran', 'Lunas')->sum('jumlah_bayar');
+        $totalPendingBilling = Transaction::where('status_pembayaran', 'Pending')->sum('jumlah_bayar');
+        $totalInvoices = Transaction::count();
+        $paidInvoices = Transaction::where('status_pembayaran', 'Lunas')->count();
+
+        $projectSummaries = Project::with(['client', 'tasks', 'transactions'])->latest()->get()->map(function($proj) {
+            $proj->progress = $proj->calculateProgressPercentage();
+            $proj->total_lunas = $proj->totalPaidAmount();
+            $proj->sisa_tagihan = $proj->remainingAmount();
+            return $proj;
+        });
 
         $teamPerformance = TeamMember::all()->map(function($member) {
             $member->total_tasks = Task::where('id_member', $member->id_member)->count();
-            $member->done_tasks = Task::where('id_member', $member->id_member)->where('status', 'Done')->count();
+            $member->done_tasks = Task::where('id_member', $member->id_member)->where('status_task', 'Done')->count();
             $member->pending_tasks = $member->total_tasks - $member->done_tasks;
             
             $member->completion_rate = $member->total_tasks > 0 
@@ -329,7 +510,8 @@ class ProjectController extends Controller
         return view('admin.reports', compact(
             'totalProjects', 'doneProjects', 'onProgressProjects',
             'totalTasks', 'doneTasks', 'reviewTasks', 'inProgressTasks', 'todoTasks',
-            'teamPerformance'
+            'totalPendapatan', 'totalPendingBilling', 'totalInvoices', 'paidInvoices',
+            'projectSummaries', 'teamPerformance'
         ));
     }
 
@@ -344,11 +526,11 @@ class ProjectController extends Controller
         $myTasks = Task::where('id_member', $memberId)->get();
 
         $totalTasks = $myTasks->count();
-        $doneTasks = $myTasks->where('status', 'Done')->count();
+        $doneTasks = $myTasks->where('status_task', 'Done')->count();
         $pendingTasks = $totalTasks - $doneTasks;
         $overdueTasks = Task::where('id_member', $memberId)
                             ->where('deadline', '<', now())
-                            ->where('status', '!=', 'Done')
+                            ->where('status_task', '!=', 'Done')
                             ->count();
 
         $myProjectIds = Task::where('id_member', $memberId)->pluck('id_project')->unique();
@@ -367,18 +549,35 @@ class ProjectController extends Controller
     public function memberProjects()
     {
         $memberId = Auth::guard('member')->user()->id_member;
+
         $projectIds = Task::where('id_member', $memberId)->pluck('id_project')->unique();
+
         $projects = Project::whereIn('id_project', $projectIds)->get();
-        
-        foreach($projects as $p) {
+
+        foreach ($projects as $p) {
             $p->progress = $this->calculateProgress($p->id_project);
-            $p->my_total_tasks = Task::where('id_project', $p->id_project)->where('id_member', $memberId)->count();
-            $p->my_done_tasks = Task::where('id_project', $p->id_project)->where('id_member', $memberId)->where('status', 'Done')->count();
+
+            $p->my_total_tasks = Task::where('id_project', $p->id_project)
+                ->where('id_member', $memberId)
+                ->count();
+
+            $p->my_done_tasks = Task::where('id_project', $p->id_project)
+                ->where('id_member', $memberId)
+                ->where('status_task', 'Done')
+                ->count();
+
+            $p->team_members = Task::with('member')
+                ->where('id_project', $p->id_project)
+                ->get()
+                ->pluck('member')
+                ->filter()
+                ->unique('id_member')
+                ->values();
         }
 
         return view('member.projects', compact('projects'));
     }
-
+    
     public function memberTeam()
     {
         $members = TeamMember::all();
@@ -390,17 +589,27 @@ class ProjectController extends Controller
         return view('member.team', compact('members'));
     }
 
-    // UPDATE: Tambah validasi prasyarat
+    // ==============================================================
+    // UPDATE STATUS (FORM & KANBAN)
+    // ==============================================================
+
     public function updateTaskStatus(Request $request, $id)
     {
+        $request->validate([
+            'status' => 'required|string|in:To Do,In Progress,Review,Done',
+        ]);
+
         $task = Task::findOrFail($id);
 
-        // Validasi Prasyarat (Anti Bypass)
+        if ($task->id_member !== Auth::guard('member')->user()->id_member) {
+            abort(403, 'Anda tidak memiliki akses ke tugas ini.');
+        }
+
         if ($this->isTaskLocked($task)) {
             return redirect()->back()->with('error', 'Gagal! Selesaikan prasyarat tugas ini terlebih dahulu.');
         }
 
-        $task->status = $request->status;
+        $task->status_task = $request->status;
         $task->save();
 
         $project = $task->project;
@@ -408,35 +617,79 @@ class ProjectController extends Controller
             $progress = $this->calculateProgress($project->id_project);
             $project->status = ($progress == 100) ? 'Done' : 'On Progress';
             $project->save();
+
+            Progress::create([
+                'id_project' => $project->id_project,
+                'tanggal_update' => now()->toDateString(),
+                'persentase' => $progress,
+                'keterangan' => 'Update dari Member (Form): ' . $task->nama_task,
+                'status_progress' => 'Approved'
+            ]);
         }
 
         return redirect()->back()->with('success', 'Status tugas berhasil diupdate!');
     }
 
-    // UPDATE: Tambah validasi prasyarat & response JSON
     public function updateKanbanStatus(Request $request, $id)
     {
-        $task = Task::findOrFail($id);
+        $request->validate([
+            'status' => 'required|string|in:To Do,In Progress,Review,Done',
+        ]);
 
-        // Validasi Prasyarat (Anti Bypass)
-        if ($this->isTaskLocked($task)) {
+        try {
+            $task = Task::find($id);
+            
+            if (!$task) {
+                return response()->json(['success' => false, 'message' => 'Tugas tidak ditemukan.'], 404);
+            }
+
+            if ($task->id_member !== Auth::guard('member')->user()->id_member) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki akses untuk mengubah tugas ini.'
+                ], 403);
+            }
+
+            if ($this->isTaskLocked($task)) {
+                return response()->json([
+                    'success' => false, 
+                    'message' => 'Tugas ini masih terkunci! Selesaikan prasyaratnya terlebih dahulu.'
+                ], 403);
+            }
+
+            DB::beginTransaction();
+
+            $task->status_task = $request->status; 
+            $task->save();
+
+            $project = $task->project;
+            if ($project) {
+                $progress = $this->calculateProgress($project->id_project);
+                $project->status = ($progress == 100) ? 'Done' : 'On Progress';
+                $project->save();
+
+                Progress::create([
+                    'id_project' => $project->id_project,
+                    'tanggal_update' => now()->toDateString(),
+                    'persentase' => $progress,
+                    'keterangan' => 'Update dari Member (Kanban): ' . $task->nama_task,
+                    'status_progress' => 'Approved'
+                ]);
+            }
+
+            DB::commit();
+
+            return response()->json(['success' => true, 'message' => 'Status berhasil diperbarui.']);
+
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Error Kanban Update: ' . $e->getMessage());
+
             return response()->json([
                 'success' => false, 
-                'message' => 'Tugas ini masih terkunci! Selesaikan prasyaratnya terlebih dahulu.'
-            ], 403);
+                'message' => 'Server Error: ' . $e->getMessage() 
+            ], 500);
         }
-
-        $task->status = $request->status;
-        $task->save();
-
-        $project = $task->project;
-        if ($project) {
-            $progress = $this->calculateProgress($project->id_project);
-            $project->status = ($progress == 100) ? 'Done' : 'On Progress';
-            $project->save();
-        }
-
-        return response()->json(['success' => true]);
     }
 
     public function memberCalendar()
@@ -448,8 +701,8 @@ class ProjectController extends Controller
             return [
                 'title' => $task->nama_task,
                 'start' => $task->deadline,
-                'backgroundColor' => $task->status == 'Done' ? '#4ade80' : '#ff6b00',
-                'borderColor' => $task->status == 'Done' ? '#4ade80' : '#ff6b00',
+                'backgroundColor' => $task->status_task == 'Done' ? '#4ade80' : '#ff6b00',
+                'borderColor' => $task->status_task == 'Done' ? '#4ade80' : '#ff6b00',
                 'textColor' => '#000'
             ];
         });
@@ -489,6 +742,8 @@ class ProjectController extends Controller
             $name_col = 'nama_member';
         }
 
+        $request->merge(['email' => strtolower(trim($request->email ?? ''))]);
+
         $request->validate([
             'nama' => 'required|string|max:100',
             'email' => 'required|email|unique:'.$table.',email,'.$user->$id_col.','.$id_col,
@@ -504,8 +759,8 @@ class ProjectController extends Controller
         }
 
         if ($request->hasFile('foto')) {
-            if ($user->foto && \Storage::exists('public/' . $user->foto)) {
-                \Storage::delete('public/' . $user->foto);
+            if ($user->foto && Storage::disk('public')->exists($user->foto)) {
+                Storage::disk('public')->delete($user->foto);
             }
             $path = $request->file('foto')->store('profile_photos', 'public');
             $user->foto = $path;
@@ -533,8 +788,8 @@ class ProjectController extends Controller
         }
 
         if ($request->hasFile('foto')) {
-            if ($user->foto && \Storage::exists('public/' . $user->foto)) {
-                \Storage::delete('public/' . $user->foto);
+            if ($user->foto && Storage::disk('public')->exists($user->foto)) {
+                Storage::disk('public')->delete($user->foto);
             }
             $path = $request->file('foto')->store('profile_photos', 'public');
             $user->foto = $path;

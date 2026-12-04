@@ -8,15 +8,27 @@
   
   <!-- KOTAK STATISTIK -->
   <div class="grid stats">
-    <div class="card"><div class="stat-top">Total Proyek <span class="stat-icon">▣</span></div><div class="stat-num">{{ $totalProjects }}</div><div class="stat-note"><span class="green">●</span> Proyek terdaftar</div></div>
-    <div class="card"><div class="stat-top">Tugas Aktif <span class="stat-icon">☷</span></div><div class="stat-num">{{ $totalTasks }}</div><div class="stat-note">Perlu ditindaklanjuti tim</div></div>
-    <div class="card"><div class="stat-top">Anggota Tim <span class="stat-icon">♙</span></div><div class="stat-num">{{ $totalMembers }}</div><div class="stat-note">Developer dan designer</div></div>
     <div class="card">
-        <div class="stat-top">Tugas Terlambat <span class="stat-icon">⌛</span></div>
-        <div class="stat-num">{{ $lateTasks }}</div> 
+        <div class="stat-top">Total Proyek <span class="stat-icon"><i data-lucide="folder" style="width:16px; height:16px;"></i></span></div>
+        <div class="stat-num">{{ $totalProjects }}</div>
+        <div class="stat-note"><span class="green">●</span> Proyek terdaftar</div>
+    </div>
+    <div class="card">
+        <div class="stat-top">Tugas Aktif <span class="stat-icon" style="color:#60a5fa; background:rgba(96,165,250,0.12); border-color:rgba(96,165,250,0.28);"><i data-lucide="list-checks" style="width:16px; height:16px;"></i></span></div>
+        <div class="stat-num">{{ $totalTasks }}</div>
+        <div class="stat-note">Perlu ditindaklanjuti tim</div>
+    </div>
+    <div class="card">
+        <div class="stat-top">Anggota Tim <span class="stat-icon" style="color:var(--success); background:rgba(var(--success-rgb),0.12); border-color:rgba(var(--success-rgb),0.25);"><i data-lucide="users" style="width:16px; height:16px;"></i></span></div>
+        <div class="stat-num">{{ $totalMembers }}</div>
+        <div class="stat-note">Developer dan designer</div>
+    </div>
+    <div class="card">
+        <div class="stat-top">Tugas Terlambat <span class="stat-icon" style="color:{{ $lateTasks > 0 ? 'var(--danger)' : 'var(--primary)' }}; background:{{ $lateTasks > 0 ? 'rgba(var(--danger-rgb),0.12)' : 'rgba(var(--primary-rgb),0.1)' }}; border-color:{{ $lateTasks > 0 ? 'rgba(var(--danger-rgb),0.28)' : 'rgba(var(--primary-rgb),0.2)' }};"><i data-lucide="alert-triangle" style="width:16px; height:16px;"></i></span></div>
+        <div class="stat-num" style="color:{{ $lateTasks > 0 ? 'var(--danger)' : 'var(--text)' }};">{{ $lateTasks }}</div> 
         <div class="stat-note">
             @if($lateTasks > 0)
-                <span style="color:#df5d68; font-weight:bold;">⚠️ Perlu perhatian!</span>
+                <span style="color:var(--danger); font-weight:bold;">Perlu perhatian segera</span>
             @else
                 <span class="orange">Aman terkendali</span>
             @endif
@@ -46,7 +58,7 @@
           </div>
 
           <div style="display:flex; align-items:center; gap:6px; margin-top:12px; font-size:11px; color:var(--muted);">
-              <span>📅</span>
+              <i data-lucide="calendar" style="width:13px; height:13px;"></i>
               <span>Deadline: <b>{{ \Carbon\Carbon::parse($p->deadline)->format('d M Y') }}</b></span>
           </div>
 
@@ -75,7 +87,8 @@
             <b style="color:var(--text);">{{ $t->nama_task }}</b>
             <small style="color:var(--muted);">{{ $t->project->nama_project ?? '-' }} · {{ $t->member->nama_member ?? '-' }}</small>
           </div>
-          <span class="status {{ $t->status == 'Done' ? 'done' : ($t->status == 'Review' ? 'review' : '') }}">{{ $t->status }}</span>
+          <!-- UDAH DIGANTI JADI status_task -->
+          <span class="status {{ $t->status_task == 'Done' ? 'done' : ($t->status_task == 'Review' ? 'review' : '') }}">{{ $t->status_task }}</span>
         </div>
       @empty
         <div class="empty" style="padding:20px; text-align:center; color:var(--muted);">Belum ada tugas.</div>

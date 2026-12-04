@@ -3,13 +3,30 @@
 
 @section('content')
 <section class="page active">
+  @if($errors->any())
+      <div style="background:rgba(var(--danger-rgb),0.1); border:1px solid rgba(var(--danger-rgb),0.3); border-left:4px solid var(--danger); color:var(--text); padding:12px 16px; border-radius:10px; margin-bottom:20px; font-size:12px;">
+          {{ $errors->first() }}
+      </div>
+  @endif
+
   <h1>Pengaturan Profil</h1>
   <p class="subtitle">Perbarui informasi akun dan keamanan Anda di sini.</p>
   
   <div class="card form-card" style="margin-top:20px; padding: 30px;">
     
     <!-- FORM UTAMA -->
-    <form action="{{ $role == 'admin' ? route('admin.profile.update') : route('member.profile.update') }}" method="POST" enctype="multipart/form-data">
+    @php
+        $profileAction = $role == 'admin'
+            ? route('admin.profile.update')
+            : ($role == 'member' ? route('member.profile.update') : route('client.profile.update'));
+        $displayName = $role == 'admin'
+            ? $user->nama
+            : ($role == 'member' ? $user->nama_member : $user->nama_client);
+        $cancelUrl = $role == 'admin'
+            ? route('admin.dashboard')
+            : ($role == 'member' ? route('member.dashboard') : route('client.dashboard'));
+    @endphp
+    <form action="{{ $profileAction }}" method="POST" enctype="multipart/form-data">
       @csrf
       
       <div style="display: flex; gap: 30px; align-items: center; margin-bottom: 30px; padding-bottom: 30px; border-bottom: 1px solid var(--line);">
@@ -21,7 +38,7 @@
               
               <!-- Inisial huruf (kalau belum ada foto) -->
               <span id="inisialFoto" style="font-size: 40px; font-weight: 800; color: var(--primary); display: {{ $user->foto ? 'none' : 'block' }};">
-                  {{ substr($role == 'admin' ? $user->nama : $user->nama_member, 0, 2) }}
+                  {{ strtoupper(substr($displayName, 0, 2)) }}
               </span>
           </div>
 
@@ -41,13 +58,25 @@
       <div class="form-grid">
           <div class="field full">
               <label>Nama Lengkap</label>
-              <input type="text" name="nama" required value="{{ $role == 'admin' ? $user->nama : $user->nama_member }}">
+              <input type="text" name="nama" required value="{{ $displayName }}">
           </div>
 
           <div class="field full">
               <label>Email Address</label>
               <input type="email" name="email" required value="{{ $user->email }}">
           </div>
+
+          @if($role == 'client')
+              <div class="field full">
+                  <label>No Telepon</label>
+                  <input type="text" name="no_telepon" value="{{ $user->no_telepon }}" placeholder="Contoh: 08123456789">
+              </div>
+
+              <div class="field full">
+                  <label>Alamat</label>
+                  <textarea name="alamat" placeholder="Alamat lengkap perusahaan/client...">{{ $user->alamat }}</textarea>
+              </div>
+          @endif
 
           <div class="field full">
               <label>Password Baru (Opsional)</label>
@@ -56,7 +85,7 @@
           </div>
 
           <div class="field full" style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px;">
-              <a href="{{ $role == 'admin' ? route('admin.dashboard') : route('member.dashboard') }}" class="btn light" style="text-decoration:none;">Batal</a>
+              <a href="{{ $cancelUrl }}" class="btn light" style="text-decoration:none;">Batal</a>
               <button type="submit" class="btn">Simpan Perubahan</button>
           </div>
       </div>
