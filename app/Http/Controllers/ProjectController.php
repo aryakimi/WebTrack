@@ -409,11 +409,19 @@ class ProjectController extends Controller
             'status' => 'Aktif',
         ]);
 
-        Skill::create([
-            'id_member' => $member->id_member,
-            'nama_skill' => $request->filled('nama_skill') ? trim($request->nama_skill) : $request->posisi,
-            'deskripsi' => 'Keahlian utama: ' . $request->posisi,
-        ]);
+        $rawSkills = $request->filled('nama_skill') ? $request->nama_skill : $request->posisi;
+        $skillList = array_values(array_unique(array_filter(array_map('trim', explode(',', $rawSkills)))));
+        if (empty($skillList)) {
+            $skillList = [$request->posisi];
+        }
+
+        foreach ($skillList as $skillName) {
+            Skill::create([
+                'id_member' => $member->id_member,
+                'nama_skill' => $skillName,
+                'deskripsi' => 'Keahlian: ' . $skillName,
+            ]);
+        }
 
         return redirect()->route('admin.team')->with('success', 'Anggota tim berhasil ditambahkan!');
     }
@@ -443,11 +451,20 @@ class ProjectController extends Controller
 
         $member->save();
 
-        $skillName = $request->filled('nama_skill') ? trim($request->nama_skill) : $request->posisi;
-        Skill::updateOrCreate(
-            ['id_member' => $member->id_member],
-            ['nama_skill' => $skillName, 'deskripsi' => 'Keahlian utama: ' . $request->posisi]
-        );
+        $rawSkills = $request->filled('nama_skill') ? $request->nama_skill : $request->posisi;
+        $skillList = array_values(array_unique(array_filter(array_map('trim', explode(',', $rawSkills)))));
+        if (empty($skillList)) {
+            $skillList = [$request->posisi];
+        }
+
+        Skill::where('id_member', $member->id_member)->delete();
+        foreach ($skillList as $skillName) {
+            Skill::create([
+                'id_member' => $member->id_member,
+                'nama_skill' => $skillName,
+                'deskripsi' => 'Keahlian: ' . $skillName,
+            ]);
+        }
 
         return redirect()->route('admin.team')->with('success', 'Data anggota tim berhasil diperbarui!');
     }

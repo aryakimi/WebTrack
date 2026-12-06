@@ -42,11 +42,15 @@
               <span class="pill">{{ $m->posisi }}</span>
           </div>
 
-          <div class="project-row" style="margin-top:20px;">
-              <span class="muted">Keahlian / Skill</span>
-              <b style="font-size:12px; color:var(--text);">
-                  {{ $memberSkill ?: $m->posisi }}
-              </b> 
+          <div class="project-row" style="margin-top:20px; align-items:flex-start;">
+              <span class="muted" style="padding-top:3px;">Keahlian / Skill</span>
+              <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+                  @forelse($m->skills as $sk)
+                      <span class="pill" style="padding:2px 8px; font-size:10px;">{{ $sk->nama_skill }}</span>
+                  @empty
+                      <span class="pill" style="padding:2px 8px; font-size:10px;">{{ $m->posisi }}</span>
+                  @endforelse
+              </div>
           </div>
 
           <div class="project-row" style="margin-top:10px;">
@@ -118,20 +122,36 @@
                   <input type="email" name="email" required autocomplete="off" placeholder="Contoh: raka@webtrack.com">
               </div>
               
-              <div class="field">
+              <div class="field full">
                   <label>Posisi / Keahlian</label>
-                  <select name="posisi" required>
-                      <option value="">-- Pilih Keahlian --</option>
-                      <option value="Frontend">Frontend Developer</option>
-                      <option value="Backend">Backend Developer</option>
-                      <option value="UI/UX">UI/UX Designer</option>
-                      <option value="Testing">QA Tester</option>
-                  </select>
+                  <input type="hidden" name="posisi" id="addMemberPosisi" value="Frontend" required>
+                  <div class="choice-grid" id="addMemberPosisiGrid">
+                      <button type="button" class="choice-card active" data-value="Frontend" onclick="selectTeamChoice('addMemberPosisi', 'addMemberPosisiGrid', this)">
+                          <i data-lucide="layout" style="width:14px; height:14px; color:var(--primary);"></i>
+                          <b>Frontend</b>
+                          <span>Frontend Developer</span>
+                      </button>
+                      <button type="button" class="choice-card" data-value="Backend" onclick="selectTeamChoice('addMemberPosisi', 'addMemberPosisiGrid', this)">
+                          <i data-lucide="server" style="width:14px; height:14px; color:var(--primary);"></i>
+                          <b>Backend</b>
+                          <span>Backend Developer</span>
+                      </button>
+                      <button type="button" class="choice-card" data-value="UI/UX" onclick="selectTeamChoice('addMemberPosisi', 'addMemberPosisiGrid', this)">
+                          <i data-lucide="palette" style="width:14px; height:14px; color:var(--primary);"></i>
+                          <b>UI/UX</b>
+                          <span>UI/UX Designer</span>
+                      </button>
+                      <button type="button" class="choice-card" data-value="Testing" onclick="selectTeamChoice('addMemberPosisi', 'addMemberPosisiGrid', this)">
+                          <i data-lucide="shield-check" style="width:14px; height:14px; color:var(--primary);"></i>
+                          <b>Testing</b>
+                          <span>QA Tester</span>
+                      </button>
+                  </div>
               </div>
 
-              <div class="field">
-                  <label>Skill Tambahan (Opsional)</label>
-                  <input type="text" name="nama_skill" placeholder="Contoh: Laravel, React, Figma">
+              <div class="field full">
+                  <label>Skill (Pisahkan dengan koma untuk banyak skill)</label>
+                  <input type="text" name="nama_skill" placeholder="Contoh: Laravel, React, UI/UX, MySQL">
               </div>
               
               <div class="field full">
@@ -166,27 +186,41 @@
                   <input type="email" name="email" id="editMemberEmail" required>
               </div>
 
-              <div class="field">
+              <div class="field full">
                   <label>Posisi / Keahlian</label>
-                  <select name="posisi" id="editMemberPosisi" required>
-                      <option value="Frontend">Frontend Developer</option>
-                      <option value="Backend">Backend Developer</option>
-                      <option value="UI/UX">UI/UX Designer</option>
-                      <option value="Testing">QA Tester</option>
-                  </select>
-              </div>
-
-              <div class="field">
-                  <label>Status Akun</label>
-                  <select name="status" id="editMemberStatus" required>
-                      <option value="Aktif">Aktif</option>
-                      <option value="Nonaktif">Nonaktif</option>
-                  </select>
+                  <input type="hidden" name="posisi" id="editMemberPosisi" required>
+                  <div class="choice-grid" id="editMemberPosisiGrid">
+                      <button type="button" class="choice-card" data-value="Frontend" onclick="selectTeamChoice('editMemberPosisi', 'editMemberPosisiGrid', this)">
+                          <b>Frontend</b><span>Frontend Developer</span>
+                      </button>
+                      <button type="button" class="choice-card" data-value="Backend" onclick="selectTeamChoice('editMemberPosisi', 'editMemberPosisiGrid', this)">
+                          <b>Backend</b><span>Backend Developer</span>
+                      </button>
+                      <button type="button" class="choice-card" data-value="UI/UX" onclick="selectTeamChoice('editMemberPosisi', 'editMemberPosisiGrid', this)">
+                          <b>UI/UX</b><span>UI/UX Designer</span>
+                      </button>
+                      <button type="button" class="choice-card" data-value="Testing" onclick="selectTeamChoice('editMemberPosisi', 'editMemberPosisiGrid', this)">
+                          <b>Testing</b><span>QA Tester</span>
+                      </button>
+                  </div>
               </div>
 
               <div class="field full">
-                  <label>Skill Tambahan (Opsional)</label>
-                  <input type="text" name="nama_skill" id="editMemberSkill" placeholder="Contoh: Laravel, React, Figma">
+                  <label>Status Akun</label>
+                  <input type="hidden" name="status" id="editMemberStatus" value="Aktif" required>
+                  <div class="choice-grid" id="editMemberStatusGrid">
+                      <button type="button" class="choice-card" data-value="Aktif" onclick="selectTeamChoice('editMemberStatus', 'editMemberStatusGrid', this)">
+                          <b style="color:var(--success);">Aktif</b><span>Dapat login &amp; terima tugas</span>
+                      </button>
+                      <button type="button" class="choice-card" data-value="Nonaktif" onclick="selectTeamChoice('editMemberStatus', 'editMemberStatusGrid', this)">
+                          <b style="color:var(--danger);">Nonaktif</b><span>Akun dinonaktifkan</span>
+                      </button>
+                  </div>
+              </div>
+
+              <div class="field full">
+                  <label>Skill (Pisahkan dengan koma untuk banyak skill)</label>
+                  <input type="text" name="nama_skill" id="editMemberSkill" placeholder="Contoh: Laravel, React, UI/UX, MySQL">
               </div>
 
               <div class="field full">
@@ -204,22 +238,26 @@
 </section>
 
 <script>
+    function selectTeamChoice(inputId, gridId, btn) {
+        document.getElementById(inputId).value = btn.dataset.value;
+        document.querySelectorAll('#' + gridId + ' .choice-card').forEach(el => el.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
     function bukaEditMember(btn) {
         const d = btn.dataset;
-        const posSelect = document.getElementById('editMemberPosisi');
-        if (![...posSelect.options].some(o => o.value === d.posisi)) {
-            const opt = document.createElement('option');
-            opt.value = d.posisi;
-            opt.textContent = d.posisi;
-            posSelect.appendChild(opt);
-        }
+        const pos = d.posisi || 'Frontend';
+        const st = d.status || 'Aktif';
 
         document.getElementById('formEditMember').action = d.action;
         document.getElementById('editMemberNama').value = d.nama;
         document.getElementById('editMemberEmail').value = d.email;
-        posSelect.value = d.posisi;
-        document.getElementById('editMemberStatus').value = d.status || 'Aktif';
+        document.getElementById('editMemberPosisi').value = pos;
+        document.getElementById('editMemberStatus').value = st;
         document.getElementById('editMemberSkill').value = d.skill || '';
+
+        document.querySelectorAll('#editMemberPosisiGrid .choice-card').forEach(c => c.classList.toggle('active', c.dataset.value === pos));
+        document.querySelectorAll('#editMemberStatusGrid .choice-card').forEach(c => c.classList.toggle('active', c.dataset.value === st));
         document.getElementById('modalEditMember').style.display = 'block';
     }
 

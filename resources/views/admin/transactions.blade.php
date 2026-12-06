@@ -378,52 +378,83 @@
                   </div>
               </div>
 
-              <div class="field">
+              <div class="field full">
                   <label>Tanggal Invoice</label>
                   <input type="date" name="tanggal_transaksi" required value="{{ date('Y-m-d') }}">
-              </div>
-
-              <div class="field">
-                  <label>Jumlah Tagihan (Rp)</label>
-                  <select name="jumlah_bayar" id="trxJumlahBayar" required>
-                      <option value="">-- Pilih Nominal Tagihan --</option>
-                      <option value="500000">Rp 500.000</option>
-                      <option value="750000">Rp 750.000 (DP 50% Landing Page)</option>
-                      <option value="1500000">Rp 1.500.000 (DP 50% Company Profile)</option>
-                      <option value="2500000">Rp 2.500.000 (DP 50% Toko Online)</option>
-                      <option value="3000000">Rp 3.000.000 (Lunas Company Profile)</option>
-                      <option value="4000000">Rp 4.000.000 (DP 50% Web App)</option>
-                      <option value="5000000">Rp 5.000.000 (Lunas Toko Online)</option>
-                      <option value="6000000">Rp 6.000.000 (DP 50% Multi-Role)</option>
-                      <option value="7500000">Rp 7.500.000 (DP 50% Enterprise)</option>
-                      <option value="8000000">Rp 8.000.000 (Lunas Web App)</option>
-                      <option value="12000000">Rp 12.000.000 (Lunas Multi-Role)</option>
-                      <option value="15000000">Rp 15.000.000 (Lunas Enterprise)</option>
-                  </select>
-              </div>
-
-              <div class="field">
-                  <label>Metode Pembayaran</label>
-                  <select name="metode_pembayaran" required>
-                      <option value="Transfer Bank">Transfer Bank</option>
-                      <option value="Cash">Cash</option>
-                      <option value="QRIS">QRIS</option>
-                      <option value="E-Wallet">E-Wallet</option>
-                  </select>
-              </div>
-
-              <div class="field">
-                  <label>Status Awal</label>
-                  <select name="status_pembayaran" required>
-                      <option value="Pending">Pending (Menunggu Client Bayar)</option>
-                      <option value="Lunas">Lunas</option>
-                      <option value="Gagal">Gagal</option>
-                  </select>
               </div>
 
               <div class="field full">
                   <label>Keterangan / Nama Termin</label>
                   <input type="text" name="keterangan" id="trxKeterangan" placeholder="Contoh: DP 50% Pembuatan Website / Pelunasan 100%">
+              </div>
+
+              <div class="field full">
+                  <label>Jumlah Tagihan (Rp) <span id="trxJumlahCustomBadge" style="display:none; margin-left:6px; color:var(--primary); font-weight:700;"></span></label>
+                  <input type="hidden" name="jumlah_bayar" id="trxJumlahBayar" required>
+                  <div class="trx-choice-grid" id="jumlahChoiceGrid">
+                      @php
+                          $nominalOptions = [
+                              ['val' => '500000', 'title' => 'Rp 500.000', 'sub' => 'Termin Ringan'],
+                              ['val' => '750000', 'title' => 'Rp 750.000', 'sub' => 'DP 50% Landing Page'],
+                              ['val' => '1500000', 'title' => 'Rp 1.500.000', 'sub' => 'DP 50% Company Profile'],
+                              ['val' => '2500000', 'title' => 'Rp 2.500.000', 'sub' => 'DP 50% Toko Online'],
+                              ['val' => '3000000', 'title' => 'Rp 3.000.000', 'sub' => 'Lunas Company Profile'],
+                              ['val' => '4000000', 'title' => 'Rp 4.000.000', 'sub' => 'DP 50% Web App'],
+                              ['val' => '5000000', 'title' => 'Rp 5.000.000', 'sub' => 'Lunas Toko Online'],
+                              ['val' => '8000000', 'title' => 'Rp 8.000.000', 'sub' => 'Lunas Web App'],
+                              ['val' => '12000000', 'title' => 'Rp 12.000.000', 'sub' => 'Lunas Multi-Role'],
+                              ['val' => '15000000', 'title' => 'Rp 15.000.000', 'sub' => 'Lunas Enterprise'],
+                          ];
+                      @endphp
+                      @foreach($nominalOptions as $opt)
+                          <button type="button" class="trx-choice-card" data-value="{{ $opt['val'] }}" onclick="selectTrxChoice('trxJumlahBayar', 'jumlahChoiceGrid', this)">
+                              <b>{{ $opt['title'] }}</b>
+                              <span>{{ $opt['sub'] }}</span>
+                          </button>
+                      @endforeach
+                  </div>
+              </div>
+
+              <div class="field full">
+                  <label>Metode Pembayaran</label>
+                  <input type="hidden" name="metode_pembayaran" id="trxMetodeInput" value="Transfer Bank" required>
+                  <div class="trx-choice-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));" id="metodeChoiceGrid">
+                      <button type="button" class="trx-choice-card active" data-value="Transfer Bank" onclick="selectTrxChoice('trxMetodeInput', 'metodeChoiceGrid', this)">
+                          <i data-lucide="landmark" style="width:15px; height:15px; color:var(--primary);"></i>
+                          <b>Transfer Bank</b>
+                      </button>
+                      <button type="button" class="trx-choice-card" data-value="QRIS" onclick="selectTrxChoice('trxMetodeInput', 'metodeChoiceGrid', this)">
+                          <i data-lucide="qr-code" style="width:15px; height:15px; color:var(--primary);"></i>
+                          <b>QRIS</b>
+                      </button>
+                      <button type="button" class="trx-choice-card" data-value="E-Wallet" onclick="selectTrxChoice('trxMetodeInput', 'metodeChoiceGrid', this)">
+                          <i data-lucide="smartphone" style="width:15px; height:15px; color:var(--primary);"></i>
+                          <b>E-Wallet</b>
+                      </button>
+                      <button type="button" class="trx-choice-card" data-value="Cash" onclick="selectTrxChoice('trxMetodeInput', 'metodeChoiceGrid', this)">
+                          <i data-lucide="banknote" style="width:15px; height:15px; color:var(--primary);"></i>
+                          <b>Cash</b>
+                      </button>
+                  </div>
+              </div>
+
+              <div class="field full">
+                  <label>Status Awal</label>
+                  <input type="hidden" name="status_pembayaran" id="trxStatusInput" value="Pending" required>
+                  <div class="trx-choice-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));" id="statusChoiceGrid">
+                      <button type="button" class="trx-choice-card active" data-value="Pending" onclick="selectTrxChoice('trxStatusInput', 'statusChoiceGrid', this)">
+                          <b>Pending</b>
+                          <span>Menunggu bayar</span>
+                      </button>
+                      <button type="button" class="trx-choice-card" data-value="Lunas" onclick="selectTrxChoice('trxStatusInput', 'statusChoiceGrid', this)">
+                          <b style="color:var(--success);">Lunas</b>
+                          <span>Sudah dibayar</span>
+                      </button>
+                      <button type="button" class="trx-choice-card" data-value="Gagal" onclick="selectTrxChoice('trxStatusInput', 'statusChoiceGrid', this)">
+                          <b style="color:var(--danger);">Gagal</b>
+                          <span>Dibatalkan</span>
+                      </button>
+                  </div>
               </div>
 
               <div class="field full">
@@ -673,6 +704,42 @@
         padding: 2px 8px;
         border-radius: 6px;
     }
+    .trx-choice-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .trx-choice-card {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--input-bg);
+        color: var(--text);
+        cursor: pointer;
+        text-align: left;
+        transition: 0.2s;
+    }
+    .trx-choice-card:hover {
+        border-color: var(--surface-border-hover);
+        background: var(--surface);
+    }
+    .trx-choice-card.active {
+        border-color: var(--primary);
+        background: rgba(var(--primary-rgb), 0.12);
+        box-shadow: 0 0 0 1px rgba(var(--primary-rgb), 0.25);
+    }
+    .trx-choice-card b {
+        font-size: 12px;
+        color: var(--text);
+    }
+    .trx-choice-card span {
+        font-size: 10px;
+        color: var(--muted);
+    }
 </style>
 
 <script>
@@ -793,6 +860,15 @@
         box.style.display = 'flex';
     }
 
+    function selectTrxChoice(inputId, gridId, btn) {
+        document.getElementById(inputId).value = btn.dataset.value;
+        document.querySelectorAll('#' + gridId + ' .trx-choice-card').forEach(el => el.classList.remove('active'));
+        btn.classList.add('active');
+        if (inputId === 'trxJumlahBayar') {
+            document.getElementById('trxJumlahCustomBadge').style.display = 'none';
+        }
+    }
+
     function isiTermin(label, ratio) {
         const select = document.getElementById('trxProjectSelect');
         const opt = select.options[select.selectedIndex];
@@ -801,16 +877,27 @@
         const harga = Number(opt.dataset.harga || 0);
         const sisa = Number(opt.dataset.sisa || 0);
         const nominal = String(ratio < 1 ? Math.round(harga * ratio) : Math.round(sisa));
-        const selectJumlah = document.getElementById('trxJumlahBayar');
+        document.getElementById('trxJumlahBayar').value = nominal;
 
-        if (![...selectJumlah.options].some(o => o.value === nominal)) {
-            const customOpt = document.createElement('option');
-            customOpt.value = nominal;
-            customOpt.textContent = formatRupiah(nominal) + ' (' + label + ')';
-            selectJumlah.appendChild(customOpt);
+        const gridCards = document.querySelectorAll('#jumlahChoiceGrid .trx-choice-card');
+        let matched = false;
+        gridCards.forEach(card => {
+            if (card.dataset.value === nominal) {
+                card.classList.add('active');
+                matched = true;
+            } else {
+                card.classList.remove('active');
+            }
+        });
+
+        const badge = document.getElementById('trxJumlahCustomBadge');
+        if (!matched) {
+            badge.textContent = '(Terpilih: ' + formatRupiah(nominal) + ')';
+            badge.style.display = 'inline';
+        } else {
+            badge.style.display = 'none';
         }
 
-        selectJumlah.value = nominal;
         document.getElementById('trxKeterangan').value = label + ' (' + opt.text.split('(')[0].trim() + ')';
     }
 

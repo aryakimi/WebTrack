@@ -193,20 +193,30 @@
                   <textarea name="deskripsi" placeholder="Jelaskan tujuan proyek ini..."></textarea>
               </div>
 
-              <div class="field">
+              <div class="field full">
                   <label>Nilai Kontrak / Paket Harga</label>
-                  <select name="harga" required>
-                      <option value="0">-- Pilih Paket / Nominal --</option>
-                      <option value="1500000">Rp 1.500.000 — Landing Page</option>
-                      <option value="3000000">Rp 3.000.000 — Company Profile</option>
-                      <option value="5000000">Rp 5.000.000 — Toko Online / UMKM</option>
-                      <option value="8000000">Rp 8.000.000 — Web App / Sistem</option>
-                      <option value="12000000">Rp 12.000.000 — Sistem Multi-Role</option>
-                      <option value="15000000">Rp 15.000.000 — Custom Enterprise</option>
-                  </select>
+                  <input type="hidden" name="harga" id="addHargaInput" value="0">
+                  <div class="choice-grid" id="addHargaGrid">
+                      @php
+                          $paketHarga = [
+                              ['val' => '1500000', 'title' => 'Rp 1.500.000', 'sub' => 'Landing Page'],
+                              ['val' => '3000000', 'title' => 'Rp 3.000.000', 'sub' => 'Company Profile'],
+                              ['val' => '5000000', 'title' => 'Rp 5.000.000', 'sub' => 'Toko Online / UMKM'],
+                              ['val' => '8000000', 'title' => 'Rp 8.000.000', 'sub' => 'Web App / Sistem'],
+                              ['val' => '12000000', 'title' => 'Rp 12.000.000', 'sub' => 'Sistem Multi-Role'],
+                              ['val' => '15000000', 'title' => 'Rp 15.000.000', 'sub' => 'Custom Enterprise'],
+                          ];
+                      @endphp
+                      @foreach($paketHarga as $pk)
+                          <button type="button" class="choice-card" data-value="{{ $pk['val'] }}" onclick="selectProjectChoice('addHargaInput', 'addHargaGrid', this)">
+                              <b>{{ $pk['title'] }}</b>
+                              <span>{{ $pk['sub'] }}</span>
+                          </button>
+                      @endforeach
+                  </div>
               </div>
 
-              <div class="field">
+              <div class="field full">
                   <label>Deadline</label>
                   <input type="date" name="deadline" required>
               </div>
@@ -235,15 +245,15 @@
 
               <div class="field full">
                   <label>Nilai Kontrak / Paket Harga</label>
-                  <select name="harga" id="editHarga">
-                      <option value="0">-- Pilih Paket / Nominal --</option>
-                      <option value="1500000">Rp 1.500.000 — Landing Page</option>
-                      <option value="3000000">Rp 3.000.000 — Company Profile</option>
-                      <option value="5000000">Rp 5.000.000 — Toko Online / UMKM</option>
-                      <option value="8000000">Rp 8.000.000 — Web App / Sistem</option>
-                      <option value="12000000">Rp 12.000.000 — Sistem Multi-Role</option>
-                      <option value="15000000">Rp 15.000.000 — Custom Enterprise</option>
-                  </select>
+                  <input type="hidden" name="harga" id="editHarga" value="0">
+                  <div class="choice-grid" id="editHargaGrid">
+                      @foreach($paketHarga as $pk)
+                          <button type="button" class="choice-card" data-value="{{ $pk['val'] }}" onclick="selectProjectChoice('editHarga', 'editHargaGrid', this)">
+                              <b>{{ $pk['title'] }}</b>
+                              <span>{{ $pk['sub'] }}</span>
+                          </button>
+                      @endforeach
+                  </div>
               </div>
 
               <div class="field full" style="display:flex; gap:10px; margin-top:10px;">
@@ -278,22 +288,23 @@
     // ===== EDIT NAMA PROYEK =====
     const urlUpdateTemplate = "{{ route('admin.projects.update', ':id') }}";
 
+    function selectProjectChoice(inputId, gridId, btn) {
+        document.getElementById(inputId).value = btn.dataset.value;
+        document.querySelectorAll('#' + gridId + ' .choice-card').forEach(el => el.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
     function bukaEdit(btn) {
         const id = btn.dataset.id;
         const nama = btn.dataset.nama;
         const harga = String(btn.dataset.harga || 0);
-        const editHarga = document.getElementById('editHarga');
-
-        if (![...editHarga.options].some(opt => opt.value === harga)) {
-            const customOpt = document.createElement('option');
-            customOpt.value = harga;
-            customOpt.textContent = 'Rp ' + Number(harga).toLocaleString('id-ID') + ' — Nominal Custom';
-            editHarga.appendChild(customOpt);
-        }
 
         document.getElementById('formEdit').action = urlUpdateTemplate.replace(':id', id);
         document.getElementById('editNama').value = nama;
-        editHarga.value = harga;
+        document.getElementById('editHarga').value = harga;
+        document.querySelectorAll('#editHargaGrid .choice-card').forEach(card => {
+            card.classList.toggle('active', card.dataset.value === harga);
+        });
         document.getElementById('modalEdit').style.display = 'block';
 
         const input = document.getElementById('editNama');
