@@ -726,6 +726,24 @@ class ProjectController extends Controller
 
         return view('member.calendar', compact('events'));
     }
+
+    public function memberPerformance()
+    {
+        $member = TeamMember::with('skills')->findOrFail(Auth::guard('member')->user()->id_member);
+        $tasks = Task::with('project')->where('id_member', $member->id_member)->latest('updated_at')->get();
+
+        $totalTasks = $tasks->count();
+        $doneTasks = $tasks->where('status_task', 'Done')->count();
+        $activeTasks = $tasks->where('status_task', '!=', 'Done')->count();
+        $overdueTasks = $tasks->filter(function ($t) {
+            return $t->deadline && \Carbon\Carbon::parse($t->deadline)->endOfDay()->isPast() && $t->status_task !== 'Done';
+        })->count();
+        $completionRate = $totalTasks > 0 ? round(($doneTasks / $totalTasks) * 100) : 0;
+
+        return view('member.performance', compact(
+            'member', 'tasks', 'totalTasks', 'doneTasks', 'activeTasks', 'overdueTasks', 'completionRate'
+        ));
+    }
     
 
     // ==============================================================

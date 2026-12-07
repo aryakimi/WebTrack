@@ -146,6 +146,13 @@
                     <span>Kalender</span>
                 </a>
 
+                <a href="{{ route('member.performance') }}"
+                   class="nav-item {{ request()->routeIs('member.performance') ? 'active' : '' }}"
+                   title="Kinerja Saya">
+                    <i data-lucide="award"></i>
+                    <span>Kinerja Saya</span>
+                </a>
+
             <!-- MENU CLIENT -->
             @elseif(Auth::guard('client')->check())
 
@@ -161,6 +168,13 @@
                    title="Tagihan Saya">
                     <i data-lucide="receipt"></i>
                     <span>Tagihan Saya</span>
+                </a>
+
+                <a href="{{ route('client.help') }}"
+                   class="nav-item {{ request()->routeIs('client.help') ? 'active' : '' }}"
+                   title="Bantuan">
+                    <i data-lucide="help-circle"></i>
+                    <span>Bantuan</span>
                 </a>
 
             @endif

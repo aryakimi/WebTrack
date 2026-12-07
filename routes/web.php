@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'authenticate']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+Route::get('/logout', [AuthController::class, 'logout']);
 
 Route::get('/', function () {
     return redirect('/login');
@@ -83,6 +84,7 @@ Route::middleware(['auth:member'])->group(function () {
     Route::get('/member/profile', [ProjectController::class, 'editProfile'])->name('member.profile');
     Route::post('/member/profile/update', [ProjectController::class, 'updateProfile'])->name('member.profile.update');
     Route::get('/member/calendar', [ProjectController::class, 'memberCalendar'])->name('member.calendar');
+    Route::get('/member/performance', [ProjectController::class, 'memberPerformance'])->name('member.performance');
 });
 
 // ==========================================
@@ -104,4 +106,7 @@ Route::middleware(['auth:client'])->group(function () {
     // Edit Profil Client
     Route::get('/client/profile', [ClientController::class, 'editProfile'])->name('client.profile');
     Route::post('/client/profile/update', [ClientController::class, 'updateProfile'])->name('client.profile.update');
+
+    // Bantuan / Kontak Admin
+    Route::get('/client/help', [ClientController::class, 'help'])->name('client.help');
 });

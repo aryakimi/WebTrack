@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\Admin;
 use App\Models\Project;
 use App\Models\Transaction;
 use App\Models\Task;
@@ -159,5 +160,11 @@ class ClientController extends Controller
         $user->save();
 
         return redirect()->route('client.dashboard')->with('success', 'Profil berhasil diperbarui!');
+    }
+
+    public function help()
+    {
+        $admins = Admin::select('nama', 'email')->get();
+        return view('client.help', compact('admins'));
     }
 }
